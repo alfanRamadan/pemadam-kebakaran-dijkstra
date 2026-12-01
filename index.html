@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pemadam Kebakaran Kupang — Analisis Rute &amp; Jangkauan Dijkstra</title>
+  <meta
+    name="description"
+    content="Aplikasi web interaktif Analisis Algoritma Dijkstra untuk pemetaan jangkauan layanan (radius 7,5 km) dan rute terpendek Pemadam Kebakaran Kota Kupang sesuai Permendagri No. 114 Tahun 2018."
+  />
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Leaflet.js CSS -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+
+  <!-- App Stylesheet -->
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/home.css" />
+</head>
+<body>
+  <!-- HOME / BERANDA -->
+  <div id="home-screen" class="home" role="dialog" aria-modal="true" aria-labelledby="home-title">
+    <div class="home-inner">
+      <div class="home-page is-active" data-page="menu">
+        <p class="home-eyebrow">Analisis Algoritma &bull; Algoritma Dijkstra &bull; Kota Kupang</p>
+        <h1 id="home-title">Dijkstra untuk Damkar: Seberapa Cepat Pemadam Kebakaran Menjangkau Kelurahan di Kota Kupang?</h1>
+        <nav class="home-buttons" aria-label="Menu Utama">
+          <button type="button" class="home-btn home-btn-primary" data-go="start">Mulai</button>
+          <button type="button" class="home-btn" data-go="about">Tentang Aplikasi</button>
+          <button type="button" class="home-btn" data-go="team">Pembuat Web</button>
+          <button type="button" class="home-btn" data-go="guide">Penjelasan Web</button>
+        </nav>
+      </div>
+
+      <section class="home-page" data-page="about" aria-label="Tentang Aplikasi">
+        <button type="button" class="home-back" data-go="menu">&larr; Kembali</button>
+        <h2>Tentang Aplikasi</h2>
+        <p class="home-label">Judul Paper</p>
+        <p class="home-paper-title">Analisis Jangkauan Layanan Pemadam Kebakaran Kota Kupang Berdasarkan Standar Waktu Tanggap Menggunakan Algoritma Dijkstra Berbasis Web</p>
+        <p>Aplikasi web interaktif ini menghitung rute terpendek dari pos pemadam kebakaran ke setiap kelurahan di Kota Kupang dengan algoritma Dijkstra, lalu menilai apakah kelurahan tersebut berada dalam radius layanan 7,5 km dan estimasi waktu tanggap 15 menit sesuai Permendagri No. 114 Tahun 2018.</p>
+        <button type="button" class="home-btn home-btn-primary" data-go="start">Mulai</button>
+      </section>
+
+      <section class="home-page" data-page="team" aria-label="Pembuat Web">
+        <button type="button" class="home-back" data-go="menu">&larr; Kembali</button>
+        <h2>Pembuat Web</h2>
+        <p class="home-label">Anggota Kelompok</p>
+        <ul class="team-list">
+          <li><span>Marshya Adisty Doko</span><code>2406080009</code></li>
+          <li><span>Alfan Ramadan Aminta</span><code>2406080025</code></li>
+          <li><span>Flora Abigail Juliandra Killa</span><code>2406080042</code></li>
+          <li><span>Hendrik Christian Tonak</span><code>2406080044</code></li>
+          <li><span>Kelvin Lay Ratu</span><code>2406080048</code></li>
+        </ul>
+      </section>
+
+      <section class="home-page" data-page="guide" aria-label="Penjelasan Web">
+        <button type="button" class="home-back" data-go="menu">&larr; Kembali</button>
+        <h2>Penjelasan Singkat Web</h2>
+
+        <h3>1. Rekap Data</h3>
+        <div id="guide-data"></div>
+
+        <h3>2. Algoritma</h3>
+        <ol class="guide-steps">
+          <li><strong>Inisialisasi:</strong> <code>dist[v] = &infin;</code> untuk semua simpul, <code>dist[posko] = 0</code>, lalu posko dimasukkan ke antrean prioritas.</li>
+          <li><strong>Ekstrak minimum:</strong> ambil simpul <code>u</code> berjarak terkecil dari <em>binary min-heap</em>. Entri usang dilewati (<em>lazy deletion</em>).</li>
+          <li><strong>Relaksasi sisi:</strong> untuk tiap tetangga <code>v</code>, jika <code>dist[u] + w(u,v) &lt; dist[v]</code> maka perbarui <code>dist[v]</code>, <code>prev[v]</code>, dan masukkan ke antrean.</li>
+          <li><strong>Ulangi</strong> sampai antrean kosong. Lintasan dibangun mundur lewat <code>prev[]</code>.</li>
+          <li><strong>Klasifikasi:</strong> jarak &le; 7,5 km = dalam cakupan. Mode multi-posko menjalankan <em>multi-source Dijkstra</em> (semua posko aktif dimulai dari jarak 0).</li>
+        </ol>
+        <p>Kompleksitas waktu <strong>O((V + E) log V)</strong> dengan V simpul dan E sisi.</p>
+
+        <h3>3. Potongan Kode Inti</h3>
+        <p class="home-note">Disederhanakan dari <code>js/dijkstra.js</code>.</p>
+<pre class="code-block"><code>while (!pq.isEmpty()) {
+  const { id: u, dist: du } = pq.pop();           // ekstrak simpul jarak minimum
+  if (settled.has(u) || du &gt; dist[u]) continue;   // entri usang (lazy deletion)
+  settled.add(u);
+
+  for (const { to: v, weight } of adj.get(u)) {   // relaksasi tiap tetangga
+    const alt = roundDistance(dist[u] + weight);
+    if (!settled.has(v) &amp;&amp; alt &lt; dist[v]) {
+      dist[v] = alt;
+      prev[v] = u;
+      sourceStation[v] = sourceStation[u];
+      pq.push({ id: v, dist: alt, sourceStation: sourceStation[u] });
+    }
+  }
+}</code></pre>
+
+        <h3>4. Contoh Satu Data</h3>
+        <div id="guide-example"></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <!-- HEADER -->
+    <header class="app-header">
+      <div class="header-brand">
+        <div class="brand-emblem" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2c.5 3.5 3 5.5 3 8.5a3 3 0 1 1-6 0c0-1.5.5-2.8 1.5-4-2 1-4.5 3.5-4.5 7A6 6 0 0 0 18 13.5c0-4.5-3-8.5-6-11.5z" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>Pemadam Kebakaran Kupang</h1>
+          <p class="brand-subtitle">Sistem Analisis Rute Terpendek &amp; Jangkauan Layanan (Dijkstra Min-Heap)</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" id="btn-home" class="btn-home" title="Kembali ke beranda">Beranda</button>
+        <div class="reg-badge" title="Standar Pelayanan Minimal Kebakaran">
+          <span class="reg-dot" aria-hidden="true"></span>
+          <span>Permendagri 114/2018: <strong>15 Menit</strong> &bull; Radius <strong>7,5 km</strong></span>
+        </div>
+
+        <nav class="desktop-view-tabs" aria-label="Tampilan Workspace">
+          <button type="button" class="view-tab active" data-view="map">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon><line x1="8" y1="2" x2="8" y2="18"></line><line x1="16" y1="6" x2="16" y2="22"></line></svg>
+            <span>Peta Penuh</span>
+          </button>
+          <button type="button" class="view-tab" data-view="table">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="3" y1="15" x2="21" y2="15"></line><line x1="9" y1="9" x2="9" y2="21"></line></svg>
+            <span>Peta + Rekapitulasi</span>
+          </button>
+          <button type="button" class="view-tab" data-view="trace">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
+            <span>Trace Algoritma</span>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- MOBILE QUICK NAV (One-handed jump navigation on < 1024px) -->
+    <nav class="mobile-quick-nav" aria-label="Navigasi Cepat Mobile">
+      <a href="#map-section" class="quick-pill active" data-scroll-target="map-section">Peta</a>
+      <a href="#controls-section" class="quick-pill" data-scroll-target="controls-section">Pilih &amp; Rute</a>
+      <a href="#summary-section" class="quick-pill" data-scroll-target="summary-section">Cakupan</a>
+      <a href="#table-section" class="quick-pill" data-scroll-target="table-section">Tabel</a>
+      <a href="#trace-section" class="quick-pill" data-scroll-target="trace-section">Trace</a>
+    </nav>
+
+    <!-- MAIN DASHBOARD WORKSPACE -->
+    <main class="workspace">
+      <!-- LEFT CONTROL & DETAIL PANEL (Desktop Sidebar / Mobile Flow) -->
+      <aside class="sidebar-panel" id="controls-section" aria-label="Panel Kontrol dan Detail Rute">
+        <!-- 1. Pemilih Tujuan & Kecepatan -->
+        <details class="panel-card" open>
+          <summary class="card-header">
+            <h2>Tujuan &amp; Parameter</h2>
+            <span class="chip-mono" id="graph-chip">G = (V, E)</span>
+          </summary>
+
+          <div class="form-group">
+            <label for="target-select">Kelurahan Tujuan</label>
+            <select id="target-select" class="form-control">
+              <!-- Diisi dinamis oleh app.js -->
+            </select>
+            <p class="field-hint">Atau klik marker kelurahan di peta / baris di tabel.</p>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="speed-select">Kecepatan Armada</label>
+              <select id="speed-select" class="form-control">
+                <option value="30">30 km/jam (Padat)</option>
+                <option value="40" selected>40 km/jam (Rata-rata)</option>
+                <option value="50">50 km/jam (Lancar)</option>
+                <option value="60">60 km/jam (Prioritas)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="btn-fit-route">Fokus Rute</label>
+              <button type="button" id="btn-fit-route" class="btn btn-secondary btn-block">
+                Pusatkan Rute di Peta
+              </button>
+            </div>
+          </div>
+        </details>
+
+        <!-- 2. Kartu Detail Rute Terpendek -->
+        <details class="panel-card route-card" id="route-detail-card" aria-live="polite" open>
+          <summary class="card-header">
+            <h2>Detail Rute Terpendek</h2>
+            <span id="route-status-badge" class="status-badge status-within">Dalam Cakupan</span>
+          </summary>
+
+          <div class="route-endpoints">
+            <div class="endpoint-box">
+              <span class="endpoint-label">Pos Asal Terdekat</span>
+              <strong id="detail-source">—</strong>
+            </div>
+            <div class="endpoint-arrow" aria-hidden="true">&rarr;</div>
+            <div class="endpoint-box">
+              <span class="endpoint-label">Kelurahan Tujuan</span>
+              <strong id="detail-target">—</strong>
+            </div>
+          </div>
+
+          <div class="metrics-grid">
+            <div class="metric-tile">
+              <span class="metric-label">Total Jarak</span>
+              <strong class="metric-value" id="detail-distance">— km</strong>
+              <span class="metric-sub" id="detail-threshold-note">Ambang batas: 7,5 km</span>
+            </div>
+            <div class="metric-tile">
+              <span class="metric-label">Est. Waktu Tempuh</span>
+              <strong class="metric-value" id="detail-travel-time">— mnt</strong>
+              <span class="metric-sub" id="detail-total-response">Total respons: — mnt</span>
+            </div>
+          </div>
+
+          <div class="path-sequence-box">
+            <span class="sub-label">Urutan Simpul Terpendek</span>
+            <div id="detail-node-sequence" class="node-sequence"></div>
+          </div>
+
+          <div class="corridors-box">
+            <span class="sub-label">Koridor Jalan yang Dilalui</span>
+            <ol id="detail-corridors" class="corridor-list"></ol>
+          </div>
+
+          <details class="regulation-note">
+            <summary>Catatan regulasi (Permendagri 114/2018)</summary>
+            Ambang <strong>7,5 km</strong> adalah metrik jarak spasial layanan, terpisah dari standar waktu tanggap maksimal <strong>15 menit</strong> (5 mnt persiapan + 5 mnt perjalanan + 5 mnt gelar peralatan).
+          </details>
+        </details>
+
+        <!-- 3. Mode Simulasi Multi-Posko -->
+        <details class="panel-card" open>
+          <summary class="card-header">
+            <h2>Mode Posko</h2>
+            <span id="mode-indicator-badge" class="chip-navy">1 Posko Faktual</span>
+          </summary>
+
+          <div class="segmented-control" role="group" aria-label="Mode Posko">
+            <button type="button" id="mode-single-btn" class="seg-btn active">Faktual (1 Posko)</button>
+            <button type="button" id="mode-multi-btn" class="seg-btn">Simulasi Multi-Posko</button>
+          </div>
+
+          <div id="multi-station-panel" class="multi-station-panel hidden">
+            <p class="field-hint">
+              Aktifkan posko kandidat untuk menjalankan <strong>Multi-Source Dijkstra</strong> (atribut <code>sourceStation</code>) secara real-time:
+            </p>
+            <div id="station-toggles" class="station-toggles"></div>
+            <div class="preset-row">
+              <button type="button" class="btn-chip" data-preset="alak">+ Pos Alak (I)</button>
+              <button type="button" class="btn-chip" data-preset="oesapa-alak">+ Oesapa (E) &amp; Alak (I)</button>
+              <button type="button" class="btn-chip" data-preset="reset">Reset ke A</button>
+            </div>
+          </div>
+        </details>
+
+        <!-- 4. Ringkasan Metrik Cakupan -->
+        <details class="panel-card" id="summary-section" open>
+          <summary class="card-header">
+            <h2>Ringkasan Cakupan</h2>
+            <span class="chip-mono" id="exec-time-chip">0.05 ms</span>
+          </summary>
+
+          <div class="coverage-kpi-row">
+            <div class="kpi-box kpi-within">
+              <span class="kpi-label">Dalam Cakupan (&le; 7,5 km)</span>
+              <strong id="kpi-within-count">—</strong>
+              <span id="kpi-within-pct" class="kpi-pct">44,4%</span>
+            </div>
+            <div class="kpi-box kpi-outside">
+              <span class="kpi-label">Di Luar Cakupan (&gt; 7,5 km)</span>
+              <strong id="kpi-outside-count">—</strong>
+              <span id="kpi-outside-pct" class="kpi-pct">55,6%</span>
+            </div>
+          </div>
+
+          <div class="coverage-bar-track" aria-label="Proporsi cakupan wilayah">
+            <div id="coverage-bar-within" class="coverage-bar-fill" style="width: 44.4%"></div>
+          </div>
+
+          <div class="sidebar-quick-actions">
+            <button type="button" id="btn-open-table" class="btn btn-outline">
+              Buka Tabel Kelurahan
+            </button>
+            <button type="button" id="btn-open-trace" class="btn btn-primary">
+              Inspeksi Trace Dijkstra
+            </button>
+          </div>
+        </details>
+      </aside>
+
+      <!-- RIGHT MAIN CONTENT AREA (Map + Table + Trace) -->
+      <section class="main-stage" id="stage-area" data-active-view="map" data-trace-layout="both" data-table-full="false">
+        <!-- MAP WORKSPACE -->
+        <div class="map-container-wrap" id="map-section">
+          <div class="map-toolbar">
+            <div class="toolbar-toggles">
+              <label class="toggle-pill">
+                <input type="checkbox" id="toggle-network" checked />
+                <span>Ruas Jalan</span>
+              </label>
+              <label class="toggle-pill">
+                <input type="checkbox" id="toggle-weights" checked />
+                <span>Bobot (km)</span>
+              </label>
+              <label class="toggle-pill">
+                <input type="checkbox" id="toggle-names" checked />
+                <span>Nama Kelurahan</span>
+              </label>
+              <label class="toggle-pill">
+                <input type="checkbox" id="toggle-dots" />
+                <span>Hanya Titik &amp; Warna</span>
+              </label>
+              <label class="toggle-pill">
+                <input type="checkbox" id="toggle-radius" checked />
+                <span>Jangkauan Jalan 7,5 km</span>
+              </label>
+            </div>
+            <div class="toolbar-actions">
+              <button type="button" id="btn-toggle-basemap" class="btn-map-action btn-map-secondary" aria-pressed="false" title="Sembunyikan peta dasar agar fokus pada graf">
+                Sembunyikan Peta
+              </button>
+              <button type="button" id="btn-reset-map" class="btn-map-action" title="Tampilkan seluruh Kota Kupang">
+                Reset Zoom
+              </button>
+            </div>
+          </div>
+
+          <div id="kupang-map" class="leaflet-canvas" role="application" aria-label="Peta Interaktif Jaringan Jalan Pemadam Kebakaran Kota Kupang"></div>
+
+          <!-- Peta Legend -->
+          <div class="map-legend" id="map-legend">
+            <div class="legend-header">
+              <span>Legenda Peta</span>
+              <button type="button" id="btn-toggle-legend" class="legend-collapse-btn" aria-label="Sembunyikan atau tampilkan legenda">&minus;</button>
+            </div>
+            <div class="legend-body" id="legend-body">
+              <div class="legend-item"><span class="dot dot-station"></span> Pos Damkar Aktif</div>
+              <div class="legend-item"><span class="dot dot-candidate"></span> Kandidat Posko (Nonaktif)</div>
+              <div class="legend-item"><span class="dot dot-within"></span> Dalam Cakupan (&le; 7,5 km)</div>
+              <div class="legend-item"><span class="dot dot-outside"></span> Di Luar Cakupan (&gt; 7,5 km)</div>
+              <div class="legend-item"><span class="line-sample line-route"></span> Rute Terpendek Aktif</div>
+              <div class="legend-item"><span class="line-sample line-road"></span> Ruas Jalan Graf</div>
+              <div class="legend-item"><span class="line-sample line-reach"></span> Jangkauan Jalan &le; 7,5 km</div>
+              <div class="legend-item"><span class="dot dot-trace-min"></span> Trace: Simpul Diekstrak</div>
+              <div class="legend-item"><span class="dot dot-trace-settled"></span> Trace: Final (Settled)</div>
+              <div class="legend-item"><span class="dot dot-trace-queue"></span> Trace: Dalam Antrean</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TABEL REKAPITULASI 9 KELURAHAN -->
+        <section class="analysis-panel table-panel" id="table-section" aria-label="Tabel Rekapitulasi Seluruh Kelurahan">
+          <div class="panel-top-bar">
+            <div>
+              <h3>Rekapitulasi Jarak Terpendek &amp; Status Cakupan (Seluruh Kelurahan)</h3>
+              <p class="panel-subtitle">Klik baris kelurahan mana saja untuk menampilkan lintasan terpendeknya pada peta.</p>
+            </div>
+            <div class="panel-bar-actions">
+              <span class="chip-mono" id="table-summary-chip">—</span>
+              <button type="button" id="btn-table-full" class="btn-close-panel desktop-only-inline" aria-pressed="false">Tabel Layar Penuh</button>
+              <button type="button" class="btn-close-panel desktop-only-inline" data-close-view="map">Tutup Panel</button>
+            </div>
+          </div>
+
+          <div class="table-scroll-container">
+            <table class="data-table" id="summary-table">
+              <thead>
+                <tr>
+                  <th>Simpul</th>
+                  <th>Kelurahan (Kecamatan)</th>
+                  <th>Pos Asal</th>
+                  <th>Lintasan Terpendek</th>
+                  <th>Jarak</th>
+                  <th>Est. Waktu</th>
+                  <th>Status (&le; 7,5 km)</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="summary-table-body">
+                <!-- Diisi dinamis oleh app.js -->
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- TRACE ALGORITMA DIJKSTRA -->
+        <section class="analysis-panel trace-panel" id="trace-section" aria-label="Trace Langkah Algoritma Dijkstra">
+          <div class="panel-top-bar">
+            <div>
+              <h3>Trace Algoritma Dijkstra (Binary Min-Heap &bull; O((V + E) log V))</h3>
+              <p class="panel-subtitle">Pilihan simpul minimum &amp; <em>edge relaxation</em> langkah demi langkah — langkah aktif juga digambar langsung pada peta di atas.</p>
+            </div>
+            <div class="panel-bar-actions">
+              <span class="chip-mono" id="trace-step-counter">Langkah 0 / 0</span>
+              <button type="button" class="btn-close-panel desktop-only-inline" data-close-view="map">Kembali ke Peta</button>
+            </div>
+          </div>
+
+          <div class="segmented-control trace-layout-switch desktop-only-block" role="group" aria-label="Tampilan Trace">
+            <button type="button" class="seg-btn active" data-trace-layout="both">Graf + Tabel</button>
+            <button type="button" class="seg-btn" data-trace-layout="graph">Hanya Graf</button>
+            <button type="button" class="seg-btn" data-trace-layout="table">Hanya Tabel</button>
+          </div>
+
+          <div class="trace-controls-bar">
+            <div class="trace-btn-group">
+              <button type="button" id="trace-first" class="btn btn-secondary btn-sm">Awal</button>
+              <button type="button" id="trace-prev" class="btn btn-secondary btn-sm">&lsaquo; Mundur</button>
+              <button type="button" id="trace-play" class="btn btn-primary btn-sm">Putar Otomatis</button>
+              <button type="button" id="trace-next" class="btn btn-secondary btn-sm">Maju &rsaquo;</button>
+              <button type="button" id="trace-last" class="btn btn-secondary btn-sm">Akhir</button>
+            </div>
+            <div class="trace-slider-wrap">
+              <input type="range" id="trace-slider" min="0" max="10" value="0" aria-label="Pilih langkah iterasi Dijkstra" />
+            </div>
+          </div>
+
+          <div class="trace-step-banner" id="trace-step-banner">
+            <!-- Deskripsi langkah -->
+          </div>
+
+          <div class="trace-content-grid">
+            <!-- Langkah Aktif & Edge Relaxation -->
+            <div class="trace-box">
+
+              <div class="trace-subblock">
+                <h4>Isi Priority Queue (Binary Min-Heap)</h4>
+                <div id="trace-heap-view" class="heap-pills"></div>
+              </div>
+
+              <div class="trace-subblock">
+                <h4>Evaluasi Edge Relaxation pada Langkah Ini</h4>
+                <div id="trace-relax-list" class="relax-list"></div>
+              </div>
+            </div>
+
+            <!-- Tabel Array dist[], prev[], sourceStation[] -->
+            <div class="trace-box">
+              <h4>Status Array <code>dist[]</code>, <code>prev[]</code>, &amp; <code>sourceStation[]</code></h4>
+              <div class="table-scroll-container">
+                <table class="data-table trace-state-table">
+                  <thead>
+                    <tr>
+                      <th>Simpul</th>
+                      <th>Lokasi</th>
+                      <th>dist[v]</th>
+                      <th>prev[v]</th>
+                      <th>sourceStation</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="trace-state-body">
+                    <!-- Diisi dinamis -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <!-- Leaflet.js -->
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+    defer
+  ></script>
+
+  <!-- Modular App Scripts -->
+  <script src="js/graph-data.js" defer></script>
+  <script src="js/dijkstra.js" defer></script>
+  <script src="js/map.js" defer></script>
+  <script src="js/app.js" defer></script>
+  <script src="js/home.js" defer></script>
+</body>
+</html>
